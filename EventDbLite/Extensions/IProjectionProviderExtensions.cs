@@ -30,6 +30,19 @@ public static class IProjectionProviderExtensions
         return result;
     }
 
+    public static async Task<TValue> ClonePullReadPushAsync<TValue, TProjection>(this IProjectionProvider service, Func<TProjection, TValue> selector, string streamName, StreamPosition until) where TProjection : notnull
+    {
+        StreamProjection<TProjection> projection = await service.CloneAsync<TProjection>(streamName,until);
+
+        PulledStreamProjection<TProjection> pulledProjection = await service.PullAsync<TProjection>(projection);
+        TValue result = selector(pulledProjection.Object);
+
+        await service.PushAsync(pulledProjection);
+
+        return result;
+    }
+
+
     public static Task<AllStreamProjection<TProjection>> CloneAsync<TProjection>(this IProjectionProvider service) where TProjection : notnull => service.CloneAsync<TProjection>(Position.End);
     public static Task<StreamProjection<TProjection>> CloneAsync<TProjection>(this IProjectionProvider service, string streamName) where TProjection : notnull => service.CloneAsync<TProjection>(streamName, StreamPosition.End);
 
