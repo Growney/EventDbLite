@@ -29,6 +29,8 @@ public static class IProjectionProviderExtensions
 
         return result;
     }
+    public static Task<TValue> ClonePullReadPushAsync<TValue, TProjection>(this IProjectionProvider service, Func<TProjection, TValue> selector) where TProjection : notnull
+        => service.ClonePullReadPushAsync<TValue,TProjection>(selector, Position.End);
 
     public static async Task<TValue> ClonePullReadPushAsync<TValue, TProjection>(this IProjectionProvider service, Func<TProjection, TValue> selector, string streamName, StreamPosition until) where TProjection : notnull
     {
