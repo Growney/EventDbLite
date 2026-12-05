@@ -41,7 +41,14 @@ public class EventHubService : BackgroundService
             StreamEvent streamEvent = eventMessage.SubscriptionEvent;
 
             _logger.LogInformation("Broadcasting event {Identifier} with GlobalOrdinal {GlobalOrdinal}", streamEvent.Data.Identifier, streamEvent.GlobalOrdinal);
-            await _hubContext.Clients.All.SendAsync("ReceiveEvent", streamEvent);
+            try
+            {
+                await _hubContext.Clients.All.SendAsync("ReceiveEvent", streamEvent, stoppingToken);
+            }
+            catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+            {
+                _logger.LogError(ex, "Failed to broadcast event {Identifier} with GlobalOrdinal {GlobalOrdinal}", streamEvent.Data.Identifier, streamEvent.GlobalOrdinal);
+            }
 
         }
     }
