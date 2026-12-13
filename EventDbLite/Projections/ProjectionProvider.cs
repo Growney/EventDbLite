@@ -33,13 +33,26 @@ public class ProjectionProvider : IProjectionProvider
         return $"{typeof(T).FullName}:{streamName ?? "all"}";
     }
 
-    public T CreateInstance<T>() => ActivatorUtilities.GetServiceOrCreateInstance<T>(_serviceProvider);
+    /// <summary>
+    /// A new instance of the projection registered as <typeparamref name="T"/>, never the registered instance itself: one registered as a
+    /// live singleton is what everyone else reads, so cloning, restoring or pulling it here would change it under them.
+    /// </summary>
+    public T CreateInstance<T>()
+    {
+        if (!typeof(T).IsInterface && !typeof(T).IsAbstract)
+        {
+            return ActivatorUtilities.CreateInstance<T>(_serviceProvider);
+        }
+        // Only the registration knows which type implements the interface.
+        T registered = ActivatorUtilities.GetServiceOrCreateInstance<T>(_serviceProvider);
+        return (T)ActivatorUtilities.CreateInstance(_serviceProvider, registered!.GetType());
+    }
 
     public async Task<StreamProjection<T>> CloneAsync<T>(string streamName, StreamPosition until) where T : notnull
     {
         string snapshotKey = GetSnapshotKey<T>();
 
-        T instance = ActivatorUtilities.GetServiceOrCreateInstance<T>(_serviceProvider);
+        T instance = CreateInstance<T>();
         StreamPosition streamPosition = StreamPosition.Start;
 
         await foreach (IReadSnapshot snapshot in _snapshotRepository.GetSnapshots(snapshotKey))
@@ -79,7 +92,7 @@ public class ProjectionProvider : IProjectionProvider
     {
         string snapshotKey = GetSnapshotKey<T>();
 
-        T instance = ActivatorUtilities.GetServiceOrCreateInstance<T>(_serviceProvider);
+        T instance = CreateInstance<T>();
         Position position = Position.Start;
 
         await foreach (IReadSnapshot snapshot in _snapshotRepository.GetSnapshots(snapshotKey))
